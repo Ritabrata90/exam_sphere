@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Your result | ExamSphere{% endblock %}
+{% block content %}
+<section class="result-wrap">
+  <div class="result-mark">✓</div><p class="eyebrow">EXAM COMPLETE</p><h1>{{ result.exam_title }}</h1><p class="result-subtitle">Attempt submitted{% if g.user.role == 'admin' %} by {{ result.username }}{% endif %}.</p>
+  <div class="score-card"><span>Your score</span><strong>{{ result.score }}<small> / {{ result.total_points }}</small></strong>
+    {% if result.total_points %}<div class="score-track"><span style="width: {{ ((result.score / result.total_points) * 100)|round|int }}%"></span></div><p>{{ ((result.score / result.total_points) * 100)|round|int }}% correct</p>{% endif %}
+  </div>
+  <a class="button" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</section>
+{% endblock %}

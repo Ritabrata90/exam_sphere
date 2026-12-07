@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Add question | ExamSphere{% endblock %}
+{% block content %}
+<div class="page-heading"><a class="back-link" href="{{ url_for('manage_exam', exam_id=exam.id) }}">← {{ exam.title }}</a><p class="eyebrow">QUESTION EDITOR</p><h1>Add a question</h1><p>Use one answer choice per line, then select the correct option number.</p></div>
+<form class="panel form-panel" method="post">
+  <label for="prompt">Question</label><textarea id="prompt" name="prompt" rows="3" required autofocus></textarea>
+  <label for="options">Answer choices <span class="label-hint">At least 2, one per line</span></label><textarea id="options" name="options" rows="6" placeholder="First choice&#10;Second choice&#10;Third choice" required></textarea>
+  <div class="form-grid"><div><label for="correct_option">Correct option number</label><input id="correct_option" name="correct_option" type="number" min="1" value="1" required></div><div><label for="points">Points</label><input id="points" name="points" type="number" min="1" max="100" value="1" required></div></div>
+  <div class="form-actions"><a class="button button-secondary" href="{{ url_for('manage_exam', exam_id=exam.id) }}">Cancel</a><button class="button" type="submit">Save question</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ exam.title }} | ExamSphere{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="back-link" href="{{ url_for('admin_dashboard') }}">← All exams</a>
+  <p class="eyebrow">EXAM SETUP</p>
+  <div class="heading-with-action"><div><h1>{{ exam.title }}</h1><p>{{ exam.description or 'No description provided.' }}</p></div>
+    <form method="post" action="{{ url_for('toggle_exam_publish', exam_id=exam.id) }}"><button class="button {{ 'button-secondary' if exam.is_published else '' }}" type="submit">{{ 'Unpublish' if exam.is_published else 'Publish exam' }}</button></form>
+  </div>
+</div>
+<div class="section-heading"><div><h2>Questions <span class="count-pill">{{ questions|length }}</span></h2><p>{{ exam.duration_minutes }} minute time limit</p></div><a class="button button-secondary" href="{{ url_for('create_question', exam_id=exam.id) }}">＋ Add question</a></div>
+{% if questions %}
+  <div class="question-list">
+    {% for question in questions %}
+      <article class="question-card"><div class="question-number">{{ loop.index }}</div><div><h3>{{ question.prompt }}</h3><p>{{ question.points }} point{{ '' if question.points == 1 else 's' }} <span>·</span> {{ question.option_count }} options</p></div></article>
+    {% endfor %}
+  </div>
+{% else %}
+  <section class="empty-state compact"><div class="empty-icon">?</div><h2>No questions added</h2><p>Add at least one multiple-choice question before publishing.</p><a class="button" href="{{ url_for('create_question', exam_id=exam.id) }}">Add first question</a></section>
+{% endif %}
+<form class="danger-zone" method="post" action="{{ url_for('delete_exam', exam_id=exam.id) }}" onsubmit="return confirm('Delete this exam and all its attempts? This cannot be undone.');"><div><h3>Delete this exam</h3><p>Its questions, results, and attempts will also be removed.</p></div><button class="button button-danger" type="submit">Delete exam</button></form>
+{% endblock %}

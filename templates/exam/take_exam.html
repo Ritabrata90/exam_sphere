@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ exam.title }} | ExamSphere{% endblock %}
+{% block head %}<meta name="exam-duration-seconds" content="{{ exam.duration_minutes * 60 }}"><meta name="attempt-started-at" content="{{ attempt.started_at }}">{% endblock %}
+{% block content %}
+<div class="exam-topline"><div><p class="eyebrow">ASSESSMENT</p><h1>{{ exam.title }}</h1><p>{{ exam.description }}</p></div><div class="timer-card"><span>TIME REMAINING</span><strong id="exam-timer">{{ exam.duration_minutes }}:00</strong></div></div>
+<form id="exam-form" class="take-exam-form" method="post">
+  {% for question in questions %}
+    <fieldset class="panel question-panel">
+      <legend><span class="question-number">{{ loop.index }}</span><span>{{ question.prompt }}</span></legend>
+      <p class="points-label">{{ question.points }} point{{ '' if question.points == 1 else 's' }}</p>
+      <div class="option-list">
+        {% for option in question.options %}
+          <label class="option"><input type="radio" name="question_{{ question.id }}" value="{{ option.id }}"><span class="radio-mark"></span><span>{{ option.text }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+  <div class="submit-row"><p>Your answers are final once submitted.</p><button class="button" type="submit">Submit exam</button></div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/exam.js') }}" defer></script>{% endblock %}

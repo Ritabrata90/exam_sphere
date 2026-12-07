@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}ExamSphere | Online assessments{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">LEARN · PRACTICE · GROW</p>
+    <h1>Make every exam<br><span>count.</span></h1>
+    <p class="lead">A simple, secure place to take assessments and track your progress.</p>
+    <div class="hero-actions">
+      {% if g.user %}
+        <a class="button" href="{{ url_for('dashboard') }}">Go to dashboard</a>
+      {% else %}
+        <a class="button" href="{{ url_for('register') }}">Get started</a>
+        <a class="button button-secondary" href="{{ url_for('login') }}">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="hero-card">
+    <div class="card-icon">✦</div>
+    <p class="eyebrow">YOUR LEARNING, IN FOCUS</p>
+    <h2>One place for your next challenge.</h2>
+    <p>Find available exams, submit your answers, and review your results as soon as you finish.</p>
+    <div class="mini-stat"><span class="stat-dot"></span> Ready when you are</div>
+  </div>
+</section>
+<section class="feature-row">
+  <article><span class="feature-number">01</span><h3>Clear assessments</h3><p>Questions and answer choices in a distraction-free layout.</p></article>
+  <article><span class="feature-number">02</span><h3>Instant results</h3><p>See your score as soon as your attempt is submitted.</p></article>
+  <article><span class="feature-number">03</span><h3>Simple management</h3><p>Instructors can create, organize, and publish exams.</p></article>
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Create exam | ExamSphere{% endblock %}
+{% block content %}
+<div class="page-heading"><a class="back-link" href="{{ url_for('admin_dashboard') }}">← All exams</a><p class="eyebrow">NEW ASSESSMENT</p><h1>Create an exam</h1><p>Start with the exam details. You can add questions on the next screen.</p></div>
+<form class="panel form-panel" method="post">
+  <label for="title">Exam title</label><input id="title" name="title" maxlength="120" required autofocus>
+  <label for="description">Description <span class="label-hint">Optional</span></label><textarea id="description" name="description" rows="4" maxlength="1000"></textarea>
+  <label for="duration_minutes">Time limit <span class="label-hint">Minutes (1–600)</span></label><input id="duration_minutes" name="duration_minutes" type="number" min="1" max="600" value="30" required>
+  <div class="form-actions"><a class="button button-secondary" href="{{ url_for('admin_dashboard') }}">Cancel</a><button class="button" type="submit">Create and add questions</button></div>
+</form>
+{% endblock %}
