@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
@@ -133,6 +134,17 @@ class ExamSphereTestCase(unittest.TestCase):
         self.login("student1", "student-pass-123")
         response = self.client.get("/admin")
         self.assertEqual(response.status_code, 403)
+
+    def test_vercel_requires_persistent_database_configuration(self):
+        with patch.dict(os.environ, {
+            "VERCEL": "1",
+            "EXAMSPHERE_SECRET_KEY": "test-secret",
+        }):
+            with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
+                create_app({
+                    "SECRET_KEY": "test-secret",
+                    "DATABASE": self.database,
+                })
 
 
 if __name__ == "__main__":

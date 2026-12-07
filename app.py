@@ -4,6 +4,7 @@ import sqlite3
 from functools import wraps
 
 import click
+import psycopg
 from flask import (
     Flask,
     abort,
@@ -21,13 +22,38 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import Config
 
 
+class PostgresConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, query, parameters=()):
+        return self.connection.execute(query.replace("?", "%s"), parameters)
+
+    def executemany(self, query, parameters):
+        return self.connection.cursor().executemany(query.replace("?", "%s"), parameters)
+
+    def commit(self):
+        self.connection.commit()
+
+    def close(self):
+        self.connection.close()
+
+
 def get_db():
     if "db" not in g:
-        database = current_app.config["DATABASE"]
-        os.makedirs(os.path.dirname(os.path.abspath(database)), exist_ok=True)
-        g.db = sqlite3.connect(database)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
+        database_url = current_app.config.get("DATABASE_URL")
+        if database_url:
+            from psycopg.rows import dict_row
+
+            g.db = PostgresConnection(
+                psycopg.connect(database_url, row_factory=dict_row)
+            )
+        else:
+            database = current_app.config["DATABASE"]
+            os.makedirs(os.path.dirname(os.path.abspath(database)), exist_ok=True)
+            g.db = sqlite3.connect(database)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
 
 
@@ -38,8 +64,15 @@ def close_db(_error=None):
 
 
 def init_db():
-    with current_app.open_resource("database/schema.sql") as schema_file:
-        get_db().executescript(schema_file.read().decode("utf8"))
+    if current_app.config.get("DATABASE_URL"):
+        with current_app.open_resource("database/schema.postgres.sql") as schema_file:
+            schema = schema_file.read().decode("utf8")
+        for statement in schema.split(";"):
+            if statement.strip():
+                get_db().execute(statement)
+    else:
+        with current_app.open_resource("database/schema.sql") as schema_file:
+            get_db().executescript(schema_file.read().decode("utf8"))
     get_db().commit()
 
 
@@ -48,7 +81,15 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
-    os.makedirs(app.instance_path, exist_ok=True)
+        if "DATABASE" in test_config and "DATABASE_URL" not in test_config:
+            app.config["DATABASE_URL"] = None
+    if os.environ.get("VERCEL"):
+        if not app.config.get("DATABASE_URL"):
+            raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database on Vercel.")
+        if app.config["SECRET_KEY"] == "dev-only-change-me":
+            raise RuntimeError("Set EXAMSPHERE_SECRET_KEY to a strong random value on Vercel.")
+    if not app.config.get("DATABASE_URL"):
+        os.makedirs(app.instance_path, exist_ok=True)
     app.teardown_appcontext(close_db)
 
     with app.app_context():
@@ -67,7 +108,7 @@ def create_app(test_config=None):
                 (username.strip(), email.strip().lower(), generate_password_hash(password)),
             )
             get_db().commit()
-        except sqlite3.IntegrityError as error:
+        except (sqlite3.IntegrityError, psycopg.IntegrityError) as error:
             raise click.ClickException("That username or email is already registered.") from error
         click.echo("Administrator account created.")
 
@@ -126,7 +167,7 @@ def create_app(test_config=None):
                         (username, email, generate_password_hash(password)),
                     )
                     get_db().commit()
-                except sqlite3.IntegrityError:
+                except (sqlite3.IntegrityError, psycopg.IntegrityError):
                     error = "That username or email is already in use."
                 else:
                     flash("Your account is ready. Please sign in.", "success")
@@ -217,12 +258,13 @@ def create_app(test_config=None):
             else:
                 cursor = get_db().execute(
                     "INSERT INTO exams (title, description, duration_minutes, created_by) "
-                    "VALUES (?, ?, ?, ?)",
+                    "VALUES (?, ?, ?, ?) RETURNING id",
                     (title, description, duration, g.user["id"]),
                 )
+                exam_id = cursor.fetchone()["id"]
                 get_db().commit()
                 flash("Exam created. Add questions before publishing it.", "success")
-                return redirect(url_for("manage_exam", exam_id=cursor.lastrowid))
+                return redirect(url_for("manage_exam", exam_id=exam_id))
         return render_template("admin/exam_form.html")
 
     @app.route("/admin/exams/<int:exam_id>")
@@ -265,17 +307,20 @@ def create_app(test_config=None):
             else:
                 db = get_db()
                 position = db.execute(
-                    "SELECT COALESCE(MAX(position), 0) + 1 FROM questions WHERE exam_id = ?",
+                    "SELECT COALESCE(MAX(position), 0) + 1 AS next_position "
+                    "FROM questions WHERE exam_id = ?",
                     (exam_id,),
-                ).fetchone()[0]
+                ).fetchone()["next_position"]
                 question_cursor = db.execute(
-                    "INSERT INTO questions (exam_id, prompt, points, position) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO questions (exam_id, prompt, points, position) "
+                    "VALUES (?, ?, ?, ?) RETURNING id",
                     (exam_id, prompt, points, position),
                 )
+                question_id = question_cursor.fetchone()["id"]
                 db.executemany(
                     "INSERT INTO options (question_id, text, is_correct) VALUES (?, ?, ?)",
                     [
-                        (question_cursor.lastrowid, option, int(index == correct_index))
+                        (question_id, option, index == correct_index)
                         for index, option in enumerate(options)
                     ],
                 )
@@ -292,14 +337,14 @@ def create_app(test_config=None):
         if exam is None:
             abort(404)
         question_count = db.execute(
-            "SELECT COUNT(*) FROM questions WHERE exam_id = ?", (exam_id,)
-        ).fetchone()[0]
+            "SELECT COUNT(*) AS question_count FROM questions WHERE exam_id = ?", (exam_id,)
+        ).fetchone()["question_count"]
         if not exam["is_published"] and question_count == 0:
             flash("Add at least one question before publishing.", "danger")
         else:
             db.execute(
                 "UPDATE exams SET is_published = ? WHERE id = ?",
-                (0 if exam["is_published"] else 1, exam_id),
+                (not bool(exam["is_published"]), exam_id),
             )
             db.commit()
             flash("Exam visibility updated.", "success")
@@ -334,11 +379,11 @@ def create_app(test_config=None):
             return redirect(url_for("view_result", attempt_id=attempt["id"]))
         if attempt is None:
             cursor = db.execute(
-                "INSERT INTO attempts (user_id, exam_id) VALUES (?, ?)",
+                "INSERT INTO attempts (user_id, exam_id) VALUES (?, ?) RETURNING id",
                 (g.user["id"], exam_id),
             )
+            attempt_id = cursor.fetchone()["id"]
             db.commit()
-            attempt_id = cursor.lastrowid
             attempt = db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
 
         questions = db.execute(

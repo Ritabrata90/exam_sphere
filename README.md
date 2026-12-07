@@ -11,7 +11,7 @@ ExamSphere is a Flask-based online multiple-choice exam application. Administrat
 - One multiple-choice attempt per student and exam
 - Per-question points and automatic score calculation
 - Exam timer in the browser and result summaries
-- SQLite database initialized automatically
+- SQLite for local development and Neon PostgreSQL for deployment
 
 ## Requirements
 
@@ -38,6 +38,22 @@ flask --app app create-admin
 
 The CLI prompts for the username, email, and password. Public registration creates student accounts only.
 
+## Deploy to Vercel
+
+1. Create a Neon PostgreSQL database and copy its pooled connection string.
+2. Import this GitHub repository into Vercel.
+3. Add these Production environment variables in the Vercel project settings:
+   - `DATABASE_URL`: the Neon pooled connection string
+   - `EXAMSPHERE_SECRET_KEY`: a long, random secret
+4. Deploy. The PostgreSQL schema is initialized automatically on startup.
+5. To create the first administrator, set `DATABASE_URL` and `EXAMSPHERE_SECRET_KEY` in your local shell and run:
+
+   ```powershell
+   flask --app app create-admin
+   ```
+
+Never commit database credentials or production secrets. Vercel deployments require the persistent PostgreSQL database; the local SQLite file is not used there.
+
 ## Tests
 
 Run the included standard-library test suite:
@@ -49,7 +65,7 @@ py -m unittest discover -s tests -v
 ## Project layout
 
 - `app.py`, `config.py`: Flask application, routes, and configuration
-- `database/schema.sql`: SQLite schema; `database.sql` is a root-level copy
+- `database/schema.sql`, `database/schema.postgres.sql`: SQLite and PostgreSQL schemas; `database.sql` is a root-level SQLite copy
 - `templates/`: shared, admin, student, and exam pages
 - `static/`: application styles and the exam countdown
 - `tests/`: focused integration tests
